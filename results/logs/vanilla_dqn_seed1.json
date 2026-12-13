@@ -1,0 +1,11 @@
+{
+  "model": "vanilla_dqn",
+  "seed": 1,
+  "episodes": 1500,
+  "best_episode": 1400,
+  "best_val_mean_daily_cost": 12.32,
+  "optimizer_steps": 11873,
+  "env_steps": 48000,
+  "weights": "results/models/vanilla_dqn_seed1.pt",
+  "include_forecast": false
+}

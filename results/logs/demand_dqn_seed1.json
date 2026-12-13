@@ -1,0 +1,11 @@
+{
+  "model": "demand_dqn",
+  "seed": 1,
+  "episodes": 1500,
+  "best_episode": 1100,
+  "best_val_mean_daily_cost": 13.46,
+  "optimizer_steps": 11873,
+  "env_steps": 48000,
+  "weights": "results/models/demand_dqn_seed1.pt",
+  "include_forecast": true
+}

@@ -1,0 +1,72 @@
+[
+  {
+    "method": "vanilla_dqn",
+    "seed": 0,
+    "path": "results/models/vanilla_dqn_seed0.pt",
+    "selected_episode": 1500,
+    "val_mean_daily_cost": 11.930000000000001
+  },
+  {
+    "method": "vanilla_dqn",
+    "seed": 1,
+    "path": "results/models/vanilla_dqn_seed1.pt",
+    "selected_episode": 1400,
+    "val_mean_daily_cost": 12.32
+  },
+  {
+    "method": "vanilla_dqn",
+    "seed": 2,
+    "path": "results/models/vanilla_dqn_seed2.pt",
+    "selected_episode": 1400,
+    "val_mean_daily_cost": 12.146666666666668
+  },
+  {
+    "method": "vanilla_dqn",
+    "seed": 3,
+    "path": "results/models/vanilla_dqn_seed3.pt",
+    "selected_episode": 1500,
+    "val_mean_daily_cost": 10.840000000000002
+  },
+  {
+    "method": "vanilla_dqn",
+    "seed": 4,
+    "path": "results/models/vanilla_dqn_seed4.pt",
+    "selected_episode": 1500,
+    "val_mean_daily_cost": 11.209999999999999
+  },
+  {
+    "method": "demand_dqn",
+    "seed": 0,
+    "path": "results/models/demand_dqn_seed0.pt",
+    "selected_episode": 1300,
+    "val_mean_daily_cost": 12.913333333333334
+  },
+  {
+    "method": "demand_dqn",
+    "seed": 1,
+    "path": "results/models/demand_dqn_seed1.pt",
+    "selected_episode": 1100,
+    "val_mean_daily_cost": 13.46
+  },
+  {
+    "method": "demand_dqn",
+    "seed": 2,
+    "path": "results/models/demand_dqn_seed2.pt",
+    "selected_episode": 1400,
+    "val_mean_daily_cost": 12.060000000000002
+  },
+  {
+    "method": "demand_dqn",
+    "seed": 3,
+    "path": "results/models/demand_dqn_seed3.pt",
+    "selected_episode": 1300,
+    "val_mean_daily_cost": 13.06
+  },
+  {
+    "method": "demand_dqn",
+    "seed": 4,
+    "path": "results/models/demand_dqn_seed4.pt",
+    "selected_episode": 1500,
+    "val_mean_daily_cost": 12.47
+  }
+]

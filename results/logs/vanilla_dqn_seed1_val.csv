@@ -1,0 +1,16 @@
+model,seed,episode,val_mean_daily_cost,selected_running
+vanilla_dqn,1,100,15.6,1
+vanilla_dqn,1,200,18.533333333333335,0
+vanilla_dqn,1,300,16.8,0
+vanilla_dqn,1,400,14.4,1
+vanilla_dqn,1,500,15.3,0
+vanilla_dqn,1,600,15.066666666666666,0
+vanilla_dqn,1,700,15.666666666666666,0
+vanilla_dqn,1,800,14.433333333333334,0
+vanilla_dqn,1,900,13.1,1
+vanilla_dqn,1,1000,12.406666666666666,1
+vanilla_dqn,1,1100,14.81,0
+vanilla_dqn,1,1200,12.94,0
+vanilla_dqn,1,1300,13.270000000000001,0
+vanilla_dqn,1,1400,12.32,1
+vanilla_dqn,1,1500,14.129999999999999,0

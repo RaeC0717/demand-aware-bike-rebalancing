@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.DS_Store
+
+# Official trip archives and derived arrays are regenerated locally.
+data/raw/
+data/*.zip
+data/processed/
+
+# Model weights, resume states, and smoke runs stay local.
+*.pt
+results/models/
+results/resume/
+results/smoke/

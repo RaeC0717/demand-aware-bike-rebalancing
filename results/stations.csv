@@ -1,0 +1,9 @@
+station_id,station_name,activity_rank,departures,arrivals,activity,canonical_index,lat,lon,coord_source
+JC115,Grove St PATH,1,14826,16621,31447,6,40.71941,-74.04309,training_start_median
+JC009,Hamilton Park,2,7079,7035,14114,0,40.727595966,-74.044247311,training_start_median
+JC109,Bergen Ave & Sip Ave,3,6670,6665,13335,5,40.73100888698729,-74.06443700194359,training_start_median
+JC116,Exchange Pl,4,6420,6852,13272,7,40.71636596185077,-74.034343957901,training_start_median
+JC013,Marin Light Rail,5,6025,6099,12124,1,40.71458403535893,-74.04281705617905,training_start_median
+JC066,Newport PATH,6,5430,5916,11346,4,40.7272235,-74.0337589,training_start_median
+JC014,Columbus Drive,7,5424,5455,10879,2,40.71835519823214,-74.03891444206238,training_start_median
+JC052,Liberty Light Rail,8,5220,5215,10435,3,40.7112423,-74.0557013,training_start_median
