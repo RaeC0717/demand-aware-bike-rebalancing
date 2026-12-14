@@ -20,9 +20,15 @@ Eight stations, assumed capacity 20, 10 bikes at 06:00, and a budget of 20 bike-
 
 Demand-aware minus vanilla is +1.303 service problems per 100 requests, 95% interval [0.626, 2.006]. Demand-aware minus forecast greedy is +3.183, 95% interval [2.020, 4.453]. Each interval is a percentile of 2,000 resamples of the 31 October dates, with seeds averaged inside a resample.
 
+Dropping one October date at a time leaves those gaps in 1.14–1.46 and 2.85–3.37. A circular block bootstrap draws five seven-day blocks with replacement, wraps at month-end, keeps the first 31 dates, and repeats that 10,000 times with seed 0. Both comparisons share each date sample. The 95% intervals are [0.76, 1.96] and [1.96, 4.47]. Omitting 4 October leaves demand-aware DQN at 6.54 service problems per 100 requests and inventory greedy at 6.63.
+
 ![October service rate and daily cost](results/figures/service_and_move_cost.png)
 
 Weekday mornings, 07:00–10:00, are the exception. Demand-aware DQN has 1.42 service problems per 100 requests, vanilla DQN has 2.60, and forecast greedy has 7.25. Weekday evenings, 16:00–19:00, reverse that order: 7.51, 4.48, and 2.16. On the four highest-demand test days (training tercile cuts at 131 and 156 requests), inventory greedy is 3.64 and forecast greedy is 5.54. At an assumed capacity of 30, with the same frozen weights and a half-full start, vanilla DQN's service rate is 1.26 and forecast greedy's is 1.45; forecast greedy still has the lower daily cost (2.15 versus 3.23).
+
+Before the 16:00 decision on October weekdays, demand-aware DQN has 1.01 moves left on average, vanilla DQN 3.06, and forecast greedy 11.91.
+
+![Remaining transfer budget on October weekdays](results/figures/remaining_budget.png)
 
 ## Data
 
@@ -46,7 +52,7 @@ python3.12 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-Pins include NumPy 2.5.5, pandas 3.1.2, PyYAML 6.0.4, matplotlib 3.11.2, pytest 9.2.0, and PyTorch 2.15.0 (CPU).
+Pins include NumPy 2.5.5, pandas 3.1.2, PyYAML 6.0.4, matplotlib 3.11.2, pytest 9.2.0, and PyTorch 2.15.0 (CPU). The reported run used Python 3.12.11.
 
 ## Run
 
@@ -68,7 +74,7 @@ From the repository root:
 .venv/bin/python run_experiment.py --stage plots
 ```
 
-Published tables and figures are already in `results/`. Re-running training needs the zip files and writes local `.pt` weights, which git ignores.
+Published tables, figures, and the ten frozen checkpoints in `results/models/` are already in the repository. `--stage eval` loads those checkpoints. It still needs the zip files to rebuild the request lists. Resume states and smoke-run weights stay local.
 
 ## Layout
 
@@ -82,12 +88,16 @@ Published tables and figures are already in `results/`. Re-running training need
 ├── src/bike_rebalancing/     simulator, policies, training, evaluation, figures
 ├── tests/
 └── results/
-    ├── figures/
+    ├── models/               ten frozen checkpoints
+    ├── figures/              includes remaining_budget.png
     ├── logs/                 per-seed learning curves and chosen checkpoints
     ├── day_indices/          training-day draws for seeds 0–4
     ├── summary.csv
-    ├── daily_results.csv
+    ├── daily_results.csv     403 October policy–seed–date rows, among the other splits
     ├── bootstrap_ci.csv
+    ├── bootstrap_block.csv
+    ├── leave_one_date.csv
+    ├── remaining_budget.csv
     ├── demand_groups.csv
     └── capacity_sensitivity.csv
 ```

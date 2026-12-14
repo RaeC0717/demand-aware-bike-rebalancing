@@ -13,7 +13,7 @@ from bike_rebalancing.config import Config
 from bike_rebalancing.constants import N_STEPS
 from bike_rebalancing.dqn import DQNAgent
 from bike_rebalancing.policies import ForecastGreedy, InventoryGreedy, NoRebalance
-from bike_rebalancing.rollout import make_env, run_episode
+from bike_rebalancing.rollout import decision_budgets, make_env, run_episode
 from bike_rebalancing.study import Study
 from bike_rebalancing.train import GreedyPolicy
 
@@ -274,6 +274,152 @@ def bootstrap_differences(daily: pd.DataFrame, n_resamples: int, seed: int) -> p
             }
         )
     return pd.DataFrame(rows)
+
+
+BLOCK_BOOTSTRAP_REPLICATES = 10_000
+BLOCK_SIZE = 7
+
+
+def _seed_mean_rate(frame: pd.DataFrame) -> float:
+    rates = []
+    for _, seed_frame in frame.groupby("seed", sort=False):
+        requests = float(seed_frame["requests"].sum())
+        if requests <= 0:
+            continue
+        problems = float(seed_frame["unmet"].sum()) + float(seed_frame["diversions"].sum())
+        rates.append(100.0 * problems / requests)
+    if not rates:
+        return float("nan")
+    return float(np.mean(rates))
+
+
+def leave_one_date(daily: pd.DataFrame) -> pd.DataFrame:
+    """October service rates and paired differences after dropping each date."""
+    test = _one_capacity_test(daily)
+    rows = []
+    for day in sorted(test["date"].unique()):
+        kept = test[test["date"] != day]
+        record = {"date_omitted": day}
+        for method in METHODS:
+            record[method] = _seed_mean_rate(kept[kept["method"] == method])
+        record["demand_minus_vanilla"] = record["demand_dqn"] - record["vanilla_dqn"]
+        record["demand_minus_forecast"] = record["demand_dqn"] - record["forecast_greedy"]
+        rows.append(record)
+    return pd.DataFrame(rows)
+
+
+def _block_indices(n_dates: int, n_resamples: int, block_size: int, seed: int) -> tuple[np.ndarray, int]:
+    if n_dates < 1 or block_size < 1:
+        raise ValueError("Block bootstrap needs a positive block size and at least one date.")
+    n_blocks = int(np.ceil(n_dates / block_size))
+    starts = np.random.default_rng(seed).integers(0, n_dates, size=(n_resamples, n_blocks))
+    offsets = np.arange(block_size)
+    blocks = (starts[:, :, None] + offsets) % n_dates
+    return blocks.reshape(n_resamples, n_blocks * block_size)[:, :n_dates], n_blocks
+
+
+def _sampled_rates(unmet: np.ndarray, diversions: np.ndarray, requests: np.ndarray, samples: np.ndarray) -> np.ndarray:
+    total_requests = requests[samples].sum(axis=1)
+    total_problems = unmet[samples].sum(axis=1) + diversions[samples].sum(axis=1)
+    rates = np.full(total_requests.shape, np.nan, dtype=np.float64)
+    positive = total_requests > 0
+    rates[positive] = 100.0 * total_problems[positive] / total_requests[positive]
+    return np.nanmean(rates, axis=1)
+
+
+def block_bootstrap_differences(
+    daily: pd.DataFrame,
+    n_resamples: int = BLOCK_BOOTSTRAP_REPLICATES,
+    seed: int = 0,
+    block_size: int = BLOCK_SIZE,
+) -> pd.DataFrame:
+    """Paired differences from circular blocks of neighboring dates.
+
+    Each replicate draws enough blocks to cover the month, with replacement.
+    A block that passes the last date continues at the first, and only the
+    leading month length is kept. Both comparisons share that date sample.
+    """
+    test = _one_capacity_test(daily)
+    dates, cubes = _policy_cubes(test)
+    samples, n_blocks = _block_indices(len(dates), n_resamples, block_size, seed)
+    rows = []
+    comparisons = (("demand_dqn", "vanilla_dqn"), ("demand_dqn", "forecast_greedy"))
+    for left, right in comparisons:
+        draws = _sampled_rates(*cubes[left], samples) - _sampled_rates(*cubes[right], samples)
+        finite = draws[np.isfinite(draws)]
+        low, high = np.quantile(finite, [0.025, 0.975]) if len(finite) else (float("nan"), float("nan"))
+        point = _mean_rate(*cubes[left], np.arange(len(dates))) - _mean_rate(*cubes[right], np.arange(len(dates)))
+        rows.append(
+            {
+                "comparison": f"{left}_minus_{right}",
+                "metric": "service_per_100",
+                "point_estimate": point,
+                "ci_low": float(low),
+                "ci_high": float(high),
+                "n_resamples": n_resamples,
+                "n_finite": int(len(finite)),
+                "n_nan": int(np.size(draws) - len(finite)),
+                "n_dates": len(dates),
+                "n_seeds_left": cubes[left][0].shape[1],
+                "n_seeds_right": cubes[right][0].shape[1],
+                "bootstrap_seed": seed,
+                "block_size": block_size,
+                "n_blocks": n_blocks,
+                "interval": "circular block percentile, shared dates, mean across seeds inside each replicate",
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def collect_remaining_budget(study: Study, cfg: Config) -> pd.DataFrame:
+    """Moves left at each weekday decision for the three policies in the budget figure."""
+    jobs: list[tuple[str, int, Path | None]] = [("forecast_greedy", -1, None)]
+    for method in LEARNED:
+        for seed in cfg.seeds:
+            jobs.append((method, int(seed), cfg.results_dir / "models" / f"{method}_seed{seed}.pt"))
+    rows = []
+    for method, seed, weights in jobs:
+        policy, include_forecast = build_policy(method, study, cfg, cfg.capacity, weights)
+        env = make_env(study, cfg, include_forecast=include_forecast)
+        for day in study.days["test"]:
+            if not day.is_weekday:
+                continue
+            for step, budget in enumerate(decision_budgets(env, day, policy)):
+                rows.append(
+                    {
+                        "method": method,
+                        "seed": seed,
+                        "date": day.date.isoformat(),
+                        "step": step,
+                        "minute": 6 * 60 + step * 30,
+                        "budget": int(budget),
+                    }
+                )
+    return pd.DataFrame(rows)
+
+
+def _one_capacity_test(daily: pd.DataFrame) -> pd.DataFrame:
+    test = daily[daily["split"] == "test"].copy()
+    if "capacity" in test.columns and test["capacity"].nunique() != 1:
+        raise ValueError("This comparison expects one capacity. Pass the main test results only.")
+    if test.empty:
+        raise ValueError("No test rows to compare.")
+    return test
+
+
+def _policy_cubes(test: pd.DataFrame):
+    dates = sorted(test["date"].unique())
+    learned_seeds = sorted(int(value) for value in test.loc[test["method"] == "demand_dqn", "seed"].unique())
+    vanilla_seeds = sorted(int(value) for value in test.loc[test["method"] == "vanilla_dqn", "seed"].unique())
+    if learned_seeds != vanilla_seeds:
+        raise ValueError("Demand-aware and vanilla DQN must use the same seeds.")
+    forecast_seeds = sorted(int(value) for value in test.loc[test["method"] == "forecast_greedy", "seed"].unique())
+    cubes = {
+        "demand_dqn": _aligned_counts(test, "demand_dqn", dates, learned_seeds),
+        "vanilla_dqn": _aligned_counts(test, "vanilla_dqn", dates, vanilla_seeds),
+        "forecast_greedy": _aligned_counts(test, "forecast_greedy", dates, forecast_seeds),
+    }
+    return dates, cubes
 
 
 def demand_thresholds(study: Study) -> tuple[float, float]:

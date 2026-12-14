@@ -188,6 +188,26 @@ def plot_demand_groups(groups: pd.DataFrame, path: Path) -> None:
     _finish(fig, path)
 
 
+def plot_remaining_budget(budget: pd.DataFrame, path: Path) -> None:
+    fig, axis = plt.subplots(figsize=(7.2, 4.2))
+    colors = {"forecast_greedy": "C0", "vanilla_dqn": "C1", "demand_dqn": "C2"}
+    for method in ("forecast_greedy", "vanilla_dqn", "demand_dqn"):
+        frame = budget[budget["method"] == method]
+        grouped = frame.groupby("minute")["budget"].mean()
+        hours = grouped.index.to_numpy(dtype=float) / 60.0
+        color = colors[method]
+        axis.plot(hours, grouped.to_numpy(), color=color, label=DISPLAY[method])
+        axis.scatter([16], [grouped.loc[16 * 60]], color=color, zorder=3)
+    axis.set_xlim(6, 22)
+    axis.set_ylim(0, 20)
+    axis.set_xticks([6, 10, 14, 16, 18, 22])
+    axis.set_xlabel("Local time (hour)")
+    axis.set_ylabel("Moves remaining")
+    axis.set_title("October weekdays. Dots mark 16:00, before the evening peak.")
+    axis.legend(fontsize=8)
+    _finish(fig, path)
+
+
 def plot_capacity(sensitivity: pd.DataFrame, path: Path) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(10.4, 4.2))
     for method in METHODS:

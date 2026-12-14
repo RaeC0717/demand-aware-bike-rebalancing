@@ -43,6 +43,22 @@ def run_episode(env: BikeEnv, day, policy) -> dict:
     return info["summary"]
 
 
+def decision_budgets(env: BikeEnv, day, policy) -> np.ndarray:
+    """Moves still available at each decision, before that decision's transfer."""
+    obs, mask = env.reset(day)
+    remaining = np.empty(env.n_steps, dtype=np.int64)
+    step = 0
+    done = False
+    while not done:
+        remaining[step] = int(env.budget)
+        action = int(policy.act(obs, mask))
+        obs, _reward, done, _info, mask = env.step(action)
+        step += 1
+    if step != env.n_steps:
+        raise RuntimeError("Budget trace did not cover every decision.")
+    return remaining
+
+
 def mean_daily_cost(rows: list[dict]) -> float:
     if not rows:
         raise ValueError("No episodes to score.")

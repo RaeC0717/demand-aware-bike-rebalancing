@@ -10,8 +10,8 @@ data/raw/
 data/*.zip
 data/processed/
 
-# Model weights, resume states, and smoke runs stay local.
+# Resume states and smoke runs stay local. The ten selected checkpoints are tracked.
 *.pt
-results/models/
+!results/models/*.pt
 results/resume/
 results/smoke/

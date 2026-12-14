@@ -21,9 +21,13 @@ from bike_rebalancing.audit import may_acceptance_ok, write_audit_markdown, writ
 from bike_rebalancing.config import Config, load_config
 from bike_rebalancing.constants import N_STEPS, ZIP_NAMES
 from bike_rebalancing.evaluate import (
+    BLOCK_BOOTSTRAP_REPLICATES,
     METHODS,
+    block_bootstrap_differences,
     bootstrap_differences,
+    collect_remaining_budget,
     evaluate_method,
+    leave_one_date,
     summarize,
     summarize_demand_groups,
 )
@@ -34,6 +38,7 @@ from bike_rebalancing.plots import (
     plot_flow,
     plot_hourly,
     plot_learning,
+    plot_remaining_budget,
     plot_service_cost,
 )
 from bike_rebalancing.study import Study, build_study
@@ -400,6 +405,17 @@ def stage_eval(cfg: Config) -> None:
     test_daily = daily[(daily["split"] == "test") & (daily["capacity"] == cfg.capacity)]
     bootstrap = bootstrap_differences(test_daily, cfg.bootstrap_samples, cfg.bootstrap_seed)
     bootstrap.to_csv(cfg.results_dir / "bootstrap_ci.csv", index=False)
+    omitted = leave_one_date(test_daily)
+    omitted.to_csv(cfg.results_dir / "leave_one_date.csv", index=False)
+    blocked = block_bootstrap_differences(test_daily, BLOCK_BOOTSTRAP_REPLICATES, cfg.bootstrap_seed)
+    blocked.to_csv(cfg.results_dir / "bootstrap_block.csv", index=False)
+    budget = collect_remaining_budget(study, cfg)
+    budget.to_csv(cfg.results_dir / "remaining_budget.csv", index=False)
+    at_sixteen = budget[budget["minute"] == 16 * 60].groupby("method")["budget"].mean()
+    print(
+        "Weekday moves left at 16:00: "
+        + ", ".join(f"{method} {at_sixteen[method]:.2f}" for method in ("forecast_greedy", "vanilla_dqn", "demand_dqn"))
+    )
     groups = summarize_demand_groups(test_daily, study, cfg.daily_budget)
     groups.to_csv(cfg.results_dir / "demand_groups.csv", index=False)
     print("Running the dock-capacity transfer test.")
@@ -441,6 +457,7 @@ def stage_plots(cfg: Config) -> None:
     plot_service_cost(main, figures / "service_and_move_cost.png")
     plot_demand_groups(pd.read_csv(cfg.results_dir / "demand_groups.csv"), figures / "demand_groups.png")
     plot_capacity(pd.read_csv(cfg.results_dir / "capacity_sensitivity.csv"), figures / "capacity_sensitivity.png")
+    plot_remaining_budget(pd.read_csv(cfg.results_dir / "remaining_budget.csv"), figures / "remaining_budget.png")
     print(f"Figures written to {figures}.")
 
 
